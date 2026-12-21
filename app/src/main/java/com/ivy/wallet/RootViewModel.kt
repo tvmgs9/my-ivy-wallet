@@ -9,18 +9,6 @@ import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.stringRes
 import com.ivy.base.model.TransactionType
 import com.ivy.data.db.dao.read.SettingsDao
-import com.ivy.data.repository.LegalRepository
-import com.ivy.frp.test.TestIdlingResource
-import com.ivy.legacy.IvyWalletCtx
-import com.ivy.legacy.utils.ioThread
-import com.ivy.legacy.utils.readOnly
-import com.ivy.navigation.DisclaimerScreen
-import com.ivy.navigation.EditTransactionScreen
-import com.ivy.navigation.MainScreen
-import com.ivy.navigation.Navigation
-import com.ivy.navigation.OnboardingScreen
-import com.ivy.ui.R
-import com.ivy.wallet.domain.deprecated.logic.notification.TransactionReminderLogic
 import com.ivy.wallet.migrations.MigrationsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -28,68 +16,46 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
 @HiltViewModel
-@Suppress("LongParameterList", "TooManyFunctions")
 class RootViewModel @Inject constructor(
-    private val ivyContext: IvyWalletCtx,
-    private val nav: Navigation,
     private val settingsDao: SettingsDao,
     private val sharedPrefs: SharedPrefs,
-    private val transactionReminderLogic: TransactionReminderLogic,
     private val migrationsManager: MigrationsManager,
-    private val legalRepo: LegalRepository,
 ) : ViewModel() {
 
     companion object {
         const val EXTRA_ADD_TRANSACTION_TYPE = "add_transaction_type_extra"
-
-        const val USER_INACTIVITY_TIME_LIMIT = 60 // Time in seconds
+        const val USER_INACTIVITY_TIME_LIMIT = 60
     }
 
     private var appLockEnabled = false
 
     private val _appLocked = MutableStateFlow<Boolean?>(null)
-    val appLocked = _appLocked.readOnly()
+    val appLocked: StateFlow<Boolean?> = _appLocked.asStateFlow()
 
-    fun start(systemDarkMode: Boolean, intent: Intent) {
+    private val _theme = MutableStateFlow(Theme.AUTO)
+    val theme: StateFlow<Theme> = _theme.asStateFlow()
+
+    private val _initialTransactionType = MutableStateFlow<TransactionType?>(null)
+    val initialTransactionType: StateFlow<TransactionType?> = _initialTransactionType.asStateFlow()
+
+    fun start(intent: Intent) {
         viewModelScope.launch {
-            TestIdlingResource.increment()
-
-            ioThread {
-                val theme = settingsDao.findAll().firstOrNull()?.theme
-                    ?: if (systemDarkMode) Theme.DARK else Theme.LIGHT
-                ivyContext.switchTheme(theme)
-
-                ivyContext.initStartDayOfMonthInMemory(sharedPrefs = sharedPrefs)
+            val savedTheme = withContext(Dispatchers.IO) {
+                settingsDao.findAll().firstOrNull()?.theme ?: Theme.AUTO
             }
-
-            TestIdlingResource.decrement()
-        }
-
-        viewModelScope.launch {
-            TestIdlingResource.increment()
-
-            ioThread {
-                appLockEnabled = sharedPrefs.getBoolean(SharedPrefs.APP_LOCK_ENABLED, false)
-                // initial app locked state
-                _appLocked.value = appLockEnabled
-
-                if (isOnboardingCompleted()) {
-                    navigateOnboardedUser(intent)
-                } else {
-                    nav.navigateTo(OnboardingScreen)
-                }
-                if (!legalRepo.isDisclaimerAccepted()) {
-                    nav.navigateTo(DisclaimerScreen)
-                }
-            }
-
-            TestIdlingResource.decrement()
+            _theme.value = savedTheme
+            appLockEnabled = sharedPrefs.getBoolean(SharedPrefs.APP_LOCK_ENABLED, false)
+            _appLocked.value = appLockEnabled
+            _initialTransactionType.value = extractTransactionType(intent)
         }
 
         viewModelScope.launch {
@@ -97,37 +63,20 @@ class RootViewModel @Inject constructor(
         }
     }
 
-    private fun navigateOnboardedUser(intent: Intent) {
-        if (!handleSpecialStart(intent)) {
-            nav.navigateTo(MainScreen)
-            transactionReminderLogic.scheduleReminder()
-        }
+    fun consumeInitialTransactionType() {
+        _initialTransactionType.value = null
     }
 
-    @Suppress("SwallowedException")
-    private fun handleSpecialStart(intent: Intent): Boolean {
-        val addTrnType: TransactionType? = try {
-            intent.getSerializableExtra(EXTRA_ADD_TRANSACTION_TYPE) as? TransactionType
-                ?: TransactionType.valueOf(intent.getStringExtra(EXTRA_ADD_TRANSACTION_TYPE) ?: "")
-        } catch (e: IllegalArgumentException) {
+    private fun extractTransactionType(intent: Intent): TransactionType? {
+        return try {
+            @Suppress("DEPRECATION")
+            (intent.getSerializableExtra(EXTRA_ADD_TRANSACTION_TYPE) as? TransactionType)
+                ?: intent.getStringExtra(EXTRA_ADD_TRANSACTION_TYPE)?.let(TransactionType::valueOf)
+        } catch (_: IllegalArgumentException) {
             null
         }
-
-        if (addTrnType != null) {
-            nav.navigateTo(
-                EditTransactionScreen(
-                    initialTransactionId = null,
-                    type = addTrnType
-                )
-            )
-
-            return true
-        }
-
-        return false
     }
 
-    @Suppress("EmptyFunctionBlock")
     fun handleBiometricAuthResult(
         onAuthSuccess: () -> Unit = {}
     ): BiometricPrompt.AuthenticationCallback {
@@ -142,24 +91,13 @@ class RootViewModel @Inject constructor(
                 Timber.d(stringRes(R.string.authentication_failed))
             }
 
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-            }
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = Unit
         }
     }
 
-    private fun isOnboardingCompleted(): Boolean {
-        return sharedPrefs.getBoolean(SharedPrefs.ONBOARDING_COMPLETED, false)
-    }
+    fun isAppLockEnabled(): Boolean = appLockEnabled
 
-    // App Lock & UserInactivity --------------------------------------------------------------------
-    fun isAppLockEnabled(): Boolean {
-        return appLockEnabled
-    }
-
-    fun isAppLocked(): Boolean {
-        // by default we assume that the app is locked
-        return appLocked.value ?: true
-    }
+    fun isAppLocked(): Boolean = appLocked.value ?: true
 
     fun lockApp() {
         _appLocked.value = true
@@ -172,22 +110,19 @@ class RootViewModel @Inject constructor(
     private val userInactiveTime = AtomicLong(0)
     private var userInactiveJob: Job? = null
 
-    @Suppress("MagicNumber")
     fun startUserInactiveTimeCounter() {
         if (userInactiveJob != null && userInactiveJob!!.isActive) return
 
         userInactiveJob = viewModelScope.launch(Dispatchers.IO) {
             while (userInactiveTime.get() < USER_INACTIVITY_TIME_LIMIT &&
-                userInactiveJob != null && !userInactiveJob?.isCancelled!!
+                userInactiveJob != null && userInactiveJob?.isCancelled == false
             ) {
                 delay(1000)
                 userInactiveTime.incrementAndGet()
             }
-
             if (!isAppLocked()) {
                 lockApp()
             }
-
             cancel()
         }
     }
@@ -196,12 +131,8 @@ class RootViewModel @Inject constructor(
         if (userInactiveTime.get() < USER_INACTIVITY_TIME_LIMIT) {
             if (userInactiveJob != null && userInactiveJob?.isCancelled == false) {
                 userInactiveJob?.cancel()
-                resetUserInactiveTimer()
+                userInactiveTime.set(0)
             }
         }
-    }
-
-    fun resetUserInactiveTimer() {
-        userInactiveTime.set(0)
     }
 }

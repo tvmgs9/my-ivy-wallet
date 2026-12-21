@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Ivy Wallet</string>
+    <string name="add_expense">إضافة مصروف</string>
+    <string name="add_income">إضافة دخل</string>
+    <string name="account_transfers">تحويل</string>
+    <string name="authentication_required">التحقق مطلوب</string>
+    <string name="authentication_required_description">افتح تطبيق Ivy Wallet للمتابعة</string>
+    <string name="authentication_succeeded">نجح التحقق</string>
+    <string name="authentication_failed">فشل التحقق</string>
+    <string name="app_locked">التطبيق مقفل</string>
+    <string name="authenticate_text">قم بالتحقق للوصول إلى محفظتك</string>
+    <string name="unlock">فتح القفل</string>
+</resources>

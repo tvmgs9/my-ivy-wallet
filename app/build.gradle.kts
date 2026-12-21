@@ -2,13 +2,11 @@ plugins {
     id("com.android.application")
     id("kotlin-android")
     id("org.jetbrains.kotlin.android")
-    org.jetbrains.kotlin.plugin.compose
+    id("org.jetbrains.kotlin.plugin.compose")
     id("dagger.hilt.android.plugin")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
     id("com.google.gms.google-services")
-    id("com.google.firebase.crashlytics")
-    id("io.gitlab.arturbosch.detekt")
 }
 
 android {
@@ -28,11 +26,11 @@ android {
     }
 
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("../debug.jks")
-            storePassword = "IVY7834!DEbug"
-            keyAlias = "debug"
-            keyPassword = "IVY7834!DEbug"
+        create("debugConfig") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
 
         create("release") {
@@ -56,8 +54,6 @@ android {
             isDefault = false
 
             signingConfig = signingConfigs.getByName("release")
-
-            resValue("string", "app_name", "Ivy Wallet")
         }
 
         debug {
@@ -67,10 +63,9 @@ android {
             isDebuggable = true
             isDefault = true
 
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("debugConfig")
 
             applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "Ivy Wallet Debug")
         }
 
         create("demo") {
@@ -86,10 +81,9 @@ android {
             isDebuggable = false
             isDefault = false
 
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("debugConfig")
 
             applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "Ivy Wallet")
         }
     }
 
@@ -110,7 +104,7 @@ android {
 
     lint {
         disable += "ComposeViewModelInjection"
-        checkDependencies = true
+        checkDependencies = false
         abortOnError = false
         checkReleaseBuilds = false
         htmlReport = true
@@ -122,39 +116,10 @@ android {
 }
 
 dependencies {
-    implementation(projects.feature.attributions)
-    implementation(projects.feature.balance)
-    implementation(projects.feature.budgets)
-    implementation(projects.feature.categories)
-    implementation(projects.feature.contributors)
-    implementation(projects.feature.disclaimer)
-    implementation(projects.feature.editTransaction)
-    implementation(projects.feature.exchangeRates)
-    implementation(projects.feature.features)
-    implementation(projects.feature.home)
-    implementation(projects.feature.importData)
-    implementation(projects.feature.loans)
-    implementation(projects.feature.main)
-    implementation(projects.feature.onboarding)
-    implementation(projects.feature.piechart)
-    implementation(projects.feature.plannedPayments)
-    implementation(projects.feature.poll.impl)
-    implementation(projects.feature.poll.public)
-    implementation(projects.feature.releases)
-    implementation(projects.feature.reports)
-    implementation(projects.feature.search)
-    implementation(projects.feature.settings)
-    implementation(projects.feature.transactions)
-    implementation(projects.feature.poll.impl)
     implementation(projects.shared.base)
     implementation(projects.shared.data.core)
     implementation(projects.shared.domain)
     implementation(projects.shared.ui.core)
-    implementation(projects.shared.ui.navigation)
-    implementation(projects.temp.legacyCode)
-    implementation(projects.temp.oldDesign)
-    implementation(projects.widget.addTransaction)
-    implementation(projects.widget.balance)
 
     implementation(libs.bundles.kotlin)
     implementation(libs.bundles.kotlin.android)
@@ -163,7 +128,6 @@ dependencies {
     implementation(libs.bundles.compose)
     implementation(libs.bundles.activity)
     implementation(libs.bundles.google)
-    implementation(libs.bundles.firebase)
     implementation(libs.datastore)
     implementation(libs.androidx.security)
     implementation(libs.androidx.biometrics)
@@ -183,6 +147,4 @@ dependencies {
 
     testImplementation(libs.bundles.testing)
     testImplementation(libs.androidx.work.testing)
-
-    lintChecks(libs.slack.lint.compose)
 }

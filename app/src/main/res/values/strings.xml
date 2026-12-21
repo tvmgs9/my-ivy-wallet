@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Ivy Wallet</string>
+    <string name="add_expense">Add Expense</string>
+    <string name="add_income">Add Income</string>
+    <string name="account_transfers">Transfer</string>
+    <string name="authentication_required">Authentication required</string>
+    <string name="authentication_required_description">Unlock Ivy Wallet to continue</string>
+    <string name="authentication_succeeded">Authentication succeeded</string>
+    <string name="authentication_failed">Authentication failed</string>
+    <string name="app_locked">App Locked</string>
+    <string name="authenticate_text">Authenticate to access your wallet</string>
+    <string name="unlock">Unlock</string>
+</resources>

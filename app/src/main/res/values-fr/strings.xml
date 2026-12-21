@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Ivy Wallet</string>
+    <string name="add_expense">Ajouter dépense</string>
+    <string name="add_income">Ajouter revenu</string>
+    <string name="account_transfers">Virement</string>
+    <string name="authentication_required">Authentification requise</string>
+    <string name="authentication_required_description">Déverrouillez Ivy Wallet pour continuer</string>
+    <string name="authentication_succeeded">Authentification réussie</string>
+    <string name="authentication_failed">Échec de l\'authentification</string>
+    <string name="app_locked">Application verrouillée</string>
+    <string name="authenticate_text">Authentifiez-vous pour accéder à votre portefeuille</string>
+    <string name="unlock">Déverrouiller</string>
+</resources>

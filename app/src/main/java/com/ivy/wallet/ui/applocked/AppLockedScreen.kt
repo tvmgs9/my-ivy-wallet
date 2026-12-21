@@ -1,10 +1,8 @@
 package com.ivy.wallet.ui.applocked
 
-import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.Context
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,130 +24,77 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
-import com.ivy.legacy.IvyWalletPreview
-import com.ivy.legacy.utils.hasLockScreen
-import com.ivy.ui.R
-import com.ivy.wallet.ui.theme.Gray
-import com.ivy.wallet.ui.theme.White
-import com.ivy.wallet.ui.theme.components.IvyButton
+import com.ivy.wallet.R
 
-@SuppressLint("ComposeModifierMissing")
 @Composable
-@Suppress("LongMethod", "FunctionNaming")
-fun BoxWithConstraintsScope.AppLockedScreen(
+fun AppLockedScreen(
     onShowOSBiometricsModal: () -> Unit,
-    onContinueWithoutAuthentication: () -> Unit
+    onContinueWithoutAuthentication: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(32.dp))
+    val latestOnContinue by rememberUpdatedState(onContinueWithoutAuthentication)
+    val latestOnShowBiometrics by rememberUpdatedState(onShowOSBiometricsModal)
+    val context = LocalContext.current
 
-        Text(
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .background(UI.colors.medium, UI.shapes.rFull)
-                .padding(vertical = 12.dp)
-                .padding(horizontal = 32.dp),
-            text = stringResource(R.string.app_locked),
-            style = UI.typo.b2.style(
+                .fillMaxSize()
+                .systemBarsPadding()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.app_locked),
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
             )
-        )
-
-        Spacer(Modifier.weight(1f))
-
-        Image(
-            modifier = Modifier
-                .size(width = 96.dp, height = 138.dp),
-            painter = painterResource(id = R.drawable.ic_fingerprint),
-            colorFilter = ColorFilter.tint(UI.colors.medium),
-            contentScale = ContentScale.FillBounds,
-            contentDescription = "unlock icon"
-        )
-
-        Spacer(Modifier.weight(1f))
-
-        Text(
-            text = stringResource(R.string.authenticate_text),
-            style = UI.typo.b2.style(
-                fontWeight = FontWeight.SemiBold,
-                color = Gray
+            Spacer(modifier = Modifier.height(32.dp))
+            Icon(
+                imageVector = Icons.Default.Fingerprint,
+                contentDescription = "Unlock icon",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(96.dp),
             )
-        )
-
-        Spacer(Modifier.height(24.dp))
-
-        val latestOnContinueWithoutAuthentication by rememberUpdatedState(
-            newValue = onContinueWithoutAuthentication
-        )
-        val latestOnShowOSBiometricsModal by rememberUpdatedState(onShowOSBiometricsModal)
-
-        val context = LocalContext.current
-        IvyButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            text = stringResource(R.string.unlock),
-            textStyle = UI.typo.b2.style(
-                color = White,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            ),
-            wrapContentMode = false
-        ) {
-            osAuthentication(
-                context = context,
-                onShowOSBiometricsModal = latestOnShowOSBiometricsModal,
-                onContinueWithoutAuthentication = latestOnContinueWithoutAuthentication
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = stringResource(R.string.authenticate_text),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(modifier = Modifier.height(32.dp))
+            Button(
+                onClick = {
+                    authenticate(context, latestOnShowBiometrics, latestOnContinue)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("unlock_button"),
+            ) {
+                Text(stringResource(R.string.unlock))
+            }
         }
-        Spacer(Modifier.height(24.dp))
+    }
 
-        // To automatically launch the biometric screen on load of this composable
-        LaunchedEffect(true) {
-            osAuthentication(
-                context = context,
-                onShowOSBiometricsModal = latestOnShowOSBiometricsModal,
-                onContinueWithoutAuthentication = latestOnContinueWithoutAuthentication
-            )
-        }
+    LaunchedEffect(Unit) {
+        authenticate(context, latestOnShowBiometrics, latestOnContinue)
     }
 }
 
-private fun osAuthentication(
+private fun authenticate(
     context: Context,
     onShowOSBiometricsModal: () -> Unit,
-    onContinueWithoutAuthentication: () -> Unit
+    onContinueWithoutAuthentication: () -> Unit,
 ) {
-    if (hasLockScreen(context)) {
+    val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+    if (keyguardManager?.isDeviceSecure == true) {
         onShowOSBiometricsModal()
     } else {
         onContinueWithoutAuthentication()
-    }
-}
-
-@Preview
-@Composable
-@Suppress("FunctionNaming", "UnusedPrivateMember")
-private fun Preview_Locked() {
-    IvyWalletPreview {
-        AppLockedScreen(
-            onContinueWithoutAuthentication = {},
-            onShowOSBiometricsModal = {}
-        )
     }
 }
